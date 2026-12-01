@@ -130,15 +130,69 @@ export const api = {
   ): Promise<SearchResponse> => {
     const signal = opts?.signal;
     const onSource = opts?.onSource;
-    if (!onSource) {
-      return request<SearchResponse>('/api/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ wd, sources, filterAdult }),
-        signal,
-      });
+    const uniqueSources = dedupeSourcesByUrl(sources);
+    if (uniqueSources.length <= SEARCH_BATCH_SIZE) {
+      if (!onSource) {
+        return request<SearchResponse>('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wd, sources: uniqueSources, filterAdult }),
+          signal,
+        });
+      }
+      return searchStream(wd, uniqueSources, filterAdult, onSource, signal);
     }
-    return searchStream(wd, sources, filterAdult, onSource, signal);
+
+    const batches: SourceConfig[][] = [];
+    for (let i = 0; i < uniqueSources.length; i += SEARCH_BATCH_SIZE) {
+      batches.push(uniqueSources.slice(i, i + SEARCH_BATCH_SIZE));
+    }
+
+    const results: SearchResponse[] = new Array(batches.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < batches.length) {
+        if (signal?.aborted) break;
+        const idx = cursor++;
+        const batch = batches[idx];
+        results[idx] = onSource
+          ? await searchStream(wd, batch, filterAdult, onSource, signal)
+          : await request<SearchResponse>('/api/search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ wd, sources: batch, filterAdult }),
+              signal,
+            });
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(SEARCH_BATCH_CONCURRENCY, batches.length) }, () => worker())
+    );
+
+    const seen = new Set<string>();
+    const list: SearchResultItem[] = [];
+    const failures: SearchResponse['failures'] = [];
+    for (const r of results) {
+      if (!r) continue;
+      for (const item of r.list) {
+        const key = `${item.sourceKey}_${item.vodId}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push(item);
+        }
+      }
+      failures.push(...r.failures);
+    }
+    const exact = normalizeTitleClient(wd);
+    list.sort((a, b) => {
+      const aExact = normalizeTitleClient(a.name || '') === exact ? 0 : 1;
+      const bExact = normalizeTitleClient(b.name || '') === exact ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      const nameCompare = (a.name || '').localeCompare(b.name || '', 'zh-Hans-CN');
+      if (nameCompare !== 0) return nameCompare;
+      return (a.sourceName || '').localeCompare(b.sourceName || '', 'zh-Hans-CN');
+    });
+    return { list, failures };
   },
 
   detail: (id: string, source: SourceConfig, signal?: AbortSignal) => {
@@ -318,6 +372,25 @@ export interface SearchFailure {
   sourceKey: string;
   error: string;
   timedOut?: boolean;
+}
+
+const SEARCH_BATCH_SIZE = 10;
+const SEARCH_BATCH_CONCURRENCY = 3;
+
+function dedupeSourcesByUrl(sources: SourceConfig[]): SourceConfig[] {
+  const seen = new Set<string>();
+  const out: SourceConfig[] = [];
+  for (const s of sources) {
+    const norm = (s.url || '').trim().replace(/\/+$/, '').toLowerCase();
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(s);
+  }
+  return out;
+}
+
+function normalizeTitleClient(name: string): string {
+  return name.trim().toLowerCase().replace(/[\s·\-_:：,，.。!！?？'"“”‘’()（）[\]【】]/g, '');
 }
 
 /** 聚合搜索流式消费：逐源回调 + 最终聚合结果（NDJSON 行协议，同 liveProbeStream） */
