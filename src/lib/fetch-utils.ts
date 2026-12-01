@@ -1,6 +1,7 @@
 /** 服务端上游请求工具：超时、重试、安全跳转、JSON 解析 */
 
 import { allowLivePrivate, checkLiveUrlAllowed, checkUpstreamAllowed, runWithSSRFProtection } from './ssrf';
+import { rewriteForUpstreamRelay } from './upstream-relay';
 
 export interface FetchOptions extends RequestInit {
   timeoutMs?: number;
@@ -126,9 +127,10 @@ export async function fetchWithSafeRedirects(
         throw new Error(`跳转目标被拒绝: ${verdict.reason}`);
       }
       const timer = headerTimeoutMs ? setTimeout(() => controller.abort(), headerTimeoutMs) : null;
+      const relayedReq = rewriteForUpstreamRelay(current, init.headers);
       let res: Response;
       try {
-        res = await fetch(current, { ...init, signal: controller.signal, redirect: 'manual' });
+        res = await fetch(relayedReq.url, { ...init, headers: relayedReq.headers, signal: controller.signal, redirect: 'manual' });
       } catch (err: unknown) {
         normalizeSSRFError(err);
       } finally {
@@ -170,14 +172,16 @@ export async function fetchUpstreamWithMeta(url: string, options: FetchOptions =
           : await checkUpstreamAllowed(url);
         if (!verdict.ok) throw new Error(`目标地址被拒绝: ${verdict.reason}`);
         try {
+          const relayedReq = rewriteForUpstreamRelay(url, init.headers);
           const res = await runWithSSRFProtection({ allowPrivate: connectAllowPrivate }, () =>
-            fetch(url, {
+            fetch(relayedReq.url, {
               ...init,
+              headers: relayedReq.headers,
               signal,
               redirect: init.redirect ?? 'follow',
             })
           );
-          return { res, finalUrl: res.url || url };
+          return { res, finalUrl: relayedReq.relayed ? url : res.url || url };
         } catch (err: unknown) {
           normalizeSSRFError(err);
         }

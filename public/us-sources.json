@@ -1,0 +1,53 @@
+{
+  "name": "US-Verified VOD Sources",
+  "sources": [
+    {
+      "name": "红牛资源",
+      "url": "https://www.hongniuzy2.com/api.php/provide/vod"
+    },
+    {
+      "name": "360资源",
+      "url": "https://360zy.com/api.php/provide/vod"
+    },
+    {
+      "name": "爱奇艺资源",
+      "url": "https://iqiyizyapi.com/api.php/provide/vod"
+    },
+    {
+      "name": "爱坤资源",
+      "url": "https://ikunzyapi.com/api.php/provide/vod"
+    },
+    {
+      "name": "金鹰资源",
+      "url": "https://jyzyapi.com/api.php/provide/vod"
+    },
+    {
+      "name": "量子资源",
+      "url": "https://cj.lziapi.com/api.php/provide/vod"
+    },
+    {
+      "name": "优质资源",
+      "url": "https://api.yyzy-tv.vip/inc/apijson.php"
+    },
+    {
+      "name": "魔都资源",
+      "url": "https://caiji.moduapi.cc/api.php/provide/vod"
+    },
+    {
+      "name": "高清资源",
+      "url": "https://api.yzzy-api.com/inc/apijson.php"
+    },
+    {
+      "name": "如意资源",
+      "url": "https://cj.rycjapi.com/api.php/provide/vod"
+    },
+    {
+      "name": "麒麟影视",
+      "url": "https://www.qlys.cc/api.php/provide/vod"
+    },
+    {
+      "name": "母鸡资源",
+      "url": "https://mujiziyuan.com/api.php/provide/vod"
+    }
+  ]
+}
