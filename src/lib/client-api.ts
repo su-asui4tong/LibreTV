@@ -374,7 +374,7 @@ export interface SearchFailure {
   timedOut?: boolean;
 }
 
-const SEARCH_BATCH_SIZE = 10;
+const SEARCH_BATCH_SIZE = 8;
 const SEARCH_BATCH_CONCURRENCY = 3;
 
 function dedupeSourcesByUrl(sources: SourceConfig[]): SourceConfig[] {

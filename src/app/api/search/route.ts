@@ -107,7 +107,7 @@ async function searchSource(source: SourceConfig, wd: string): Promise<SourceSea
     const list = parseSearchList(first, source);
     // 源站真实总页数与配置上限取较小者；pagecount 缺失或非法时视为 1 页
     const rawPageCount = parseInt(String((first as { pagecount?: unknown }).pagecount ?? '1'), 10);
-    const maxPages = isCloudflareWorkers() ? Math.min(SEARCH_MAX_PAGES, 2) : SEARCH_MAX_PAGES;
+    const maxPages = isCloudflareWorkers() ? 1 : SEARCH_MAX_PAGES;
     const pageCount = Math.min(Number.isFinite(rawPageCount) ? Math.max(1, rawPageCount) : 1, maxPages);
     if (pageCount > 1) {
       const extraPages = await Promise.all(
