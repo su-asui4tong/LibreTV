@@ -297,6 +297,13 @@ const GLOBAL_FETCH_WRAPPED = Symbol.for('libretv.ssrf.fetch.wrapped');
  *   说明与我们的 safeLookup 无关，纯粹是跨副本不兼容。
  * 用同一份 undici 的 fetch 之后，运行时内置 undici 怎么换代都影响不到这里。
  */
+function isCloudflareWorkers(): boolean {
+  return (
+    (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers') ||
+    typeof (globalThis as Record<string, unknown>).WebSocketPair !== 'undefined'
+  );
+}
+
 export function installFetchSSRFProtection(): void {
   const g = globalThis as unknown as Record<symbol, boolean>;
   if (g[GLOBAL_FETCH_WRAPPED]) return;
@@ -309,7 +316,7 @@ export function installFetchSSRFProtection(): void {
     init?: RequestInit & { dispatcher?: unknown }
   ): Promise<Response> {
     const ctx = ssrfStorage.getStore();
-    if (!ctx || !ctx.active) {
+    if (!ctx || !ctx.active || isCloudflareWorkers()) {
       return originalFetch(input, init);
     }
 
